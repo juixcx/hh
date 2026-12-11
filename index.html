@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTML Fetcher</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2e;--line:#263451;--muted:#9aabc8;--accent:#7c9cff;--good:#54d6a0;--bad:#ff7474}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 10% -10%,#1c2a50,transparent),var(--bg);color:#edf2ff;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1200px;margin:36px auto;padding:0 18px}.hero{margin-bottom:22px}.hero h1{font-size:30px;margin:0 0 6px}.hero p{color:var(--muted);margin:0}
+.panel{background:#111a2d;border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 12px 35px #0003}
+.row{display:flex;gap:10px;flex-wrap:wrap}.url{flex:1;min-width:230px}input{width:100%;background:#0a1223;color:#fff;border:1px solid #344565;border-radius:10px;padding:13px;font:inherit}
+button,.filebtn{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:#081127;font-weight:700;cursor:pointer;font:inherit}button.secondary{background:#253653;color:#eaf0ff}button:disabled{opacity:.5;cursor:wait}
+.options{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;color:var(--muted)}label{display:flex;align-items:center;gap:7px}input[type=checkbox]{width:auto}
+.status{margin-top:10px;color:var(--muted);min-height:24px}.status.good{color:var(--good)}.status.bad{color:var(--bad)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.tab{background:#253653;color:#dce6ff}.tab.active{background:var(--accent);color:#081127}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}pre{margin:0;background:#080e1b;border:1px solid #253451;border-radius:12px;padding:14px;overflow:auto;max-height:560px;white-space:pre-wrap;overflow-wrap:anywhere;color:#d9e4ff;font:13px/1.55 ui-monospace,monospace}
+iframe{width:100%;height:560px;border:1px solid #253451;border-radius:12px;background:white}
+.small{font-size:13px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.stat{background:#0b1426;border:1px solid #263451;border-radius:12px;padding:12px}.stat b{display:block;font-size:20px}
+a{color:#9bb4ff}footer{color:var(--muted);font-size:12px;margin:20px 0}
+</style>
+</head>
+<body>
+<main>
+ <header class="hero"><h1>HTML Fetcher</h1><p>ดึง HTML, CSS และ JavaScript จาก URL พร้อมดูตัวอย่าง คัดลอก และดาวน์โหลด</p></header>
+ <section class="panel">
+  <div class="row"><div class="url"><input id="url" type="url" placeholder="https://example.com" value="https://example.com"></div><button id="fetch">ดึงเว็บไซต์</button></div>
+  <div class="options">
+   <label><input id="assets" type="checkbox" checked> ดึงรายการ CSS / JS ที่หน้าเว็บอ้างอิง</label>
+   <label><input id="inline" type="checkbox" checked> รวม inline CSS / JS</label>
+  </div>
+  <div id="status" class="status">พร้อมใช้งาน — ต้องเปิดผ่านเซิร์ฟเวอร์ Node.js ตาม README</div>
+ </section>
+ <section class="panel">
+  <div class="grid">
+   <div class="stat"><span class="small">HTTP Status</span><b id="http">—</b></div>
+   <div class="stat"><span class="small">ขนาด HTML</span><b id="size">—</b></div>
+   <div class="stat"><span class="small">CSS / JS ที่พบ</span><b id="count">—</b></div>
+  </div>
+ </section>
+ <section class="panel">
+  <div class="tabs">
+   <button class="tab active" data-tab="html">HTML</button><button class="tab" data-tab="css">CSS</button><button class="tab" data-tab="js">JavaScript</button><button class="tab" data-tab="preview">Preview</button>
+  </div>
+  <div class="toolbar"><button class="secondary" id="copy">คัดลอก</button><button class="secondary" id="download">ดาวน์โหลดไฟล์</button><button class="secondary" id="downloadAll">ดาวน์โหลดทั้งหมด (.zip)</button></div>
+  <pre id="code">ยังไม่มีข้อมูล</pre><iframe id="preview" sandbox="allow-scripts allow-forms allow-modals" hidden title="Website preview"></iframe>
+ </section>
+ <footer>หมายเหตุ: เครื่องมือนี้ดึงได้เฉพาะเนื้อหาที่เซิร์ฟเวอร์ปลายทางอนุญาตให้เข้าถึง การดึงไฟล์ CSS/JS เป็นการดึงรายการที่หน้าเว็บอ้างอิง ไม่ใช่การโคลนเว็บไซต์ทั้งระบบ</footer>
+</main>
+<script>
+let result=null, current='html';
+const $=id=>document.getElementById(id);
+function showStatus(msg,kind=''){ $('status').textContent=msg; $('status').className='status '+kind; }
+function activeText(){ if(!result)return ''; return current==='html'?result.html:current==='css'?result.css:result.js; }
+function renderTab(){
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===current));
+ $('code').hidden=current==='preview'; $('preview').hidden=current!=='preview';
+ if(current==='preview'){ $('preview').srcdoc=result?.html||''; }
+ else $('code').textContent=activeText()||'(ไม่พบข้อมูล)';
+ $('download').textContent='ดาวน์โหลด '+(current==='html'?'HTML':current==='css'?'CSS':current==='js'?'JS':'Preview');
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{current=b.dataset.tab;renderTab()});
+$('fetch').onclick=async()=>{
+ let url=$('url').value.trim(); if(!url){showStatus('กรุณาใส่ URL','bad');return}
+ try{let u=new URL(url);if(!['http:','https:'].includes(u.protocol))throw Error();}catch{showStatus('URL ไม่ถูกต้อง กรุณาใส่ http:// หรือ https://','bad');return}
+ $('fetch').disabled=true;showStatus('กำลังดึงข้อมูล…');
+ try{
+  const r=await fetch('/api/fetch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,assets:$('assets').checked,inline:$('inline').checked})});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'Fetch failed');
+  result=data;$('http').textContent=data.status+' '+(data.statusText||'');$('size').textContent=(new Blob([data.html]).size/1024).toFixed(1)+' KB';$('count').textContent=data.cssFiles.length+' CSS / '+data.jsFiles.length+' JS';
+  showStatus('ดึงข้อมูลสำเร็จ','good');current='html';renderTab();
+ }catch(e){showStatus('เกิดข้อผิดพลาด: '+e.message,'bad')}
+ finally{$('fetch').disabled=false}
+};
+$('copy').onclick=async()=>{if(!result)return;await navigator.clipboard.writeText(activeText());showStatus('คัดลอกแล้ว','good')};
+$('download').onclick=()=>{if(!result)return;let ext=current==='html'?'html':current==='css'?'css':'js';let blob=new Blob([activeText()],{type:ext==='html'?'text/html':'text/plain'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='website.'+ext;a.click();URL.revokeObjectURL(a.href)};
+$('downloadAll').onclick=async()=>{if(!result)return;showStatus('กำลังสร้าง ZIP…');try{const r=await fetch('/api/zip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(result)});if(!r.ok)throw Error('สร้าง ZIP ไม่สำเร็จ');let b=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='website-source.zip';a.click();URL.revokeObjectURL(a.href);showStatus('ดาวน์โหลด ZIP แล้ว','good')}catch(e){showStatus(e.message,'bad')}};
+</script>
+</body></html>
